@@ -1,0 +1,33 @@
+name: Verify CCExtractor 2538 on macOS
+on:
+  push:
+    branches: [verify-2538-macos]
+    paths: [.github/workflows/verify-2538-macos.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0321abad91bedc7d6e47be433abffcc6f45c8f9a
+          persist-credentials: false
+      - name: Install dependencies
+        run: brew install cmake pkgconf gpac tesseract leptonica check
+      - name: Verify Sentence Buffer tests
+        run: |
+          sw_vers
+          uname -m
+          rustc --version
+          test ! -d linux/objs
+          make -C tests
+          ctest --test-dir tests/build -C Debug --verbose -R '^ccx_sentence_buffer$'
+      - name: Verify SCC to SRT conversion
+        run: |
+          cmake --build tests/build --config Debug --target ccextractor --parallel 3
+          tests/build/ccextractor tests/samples/scc_23_976.scc -out=srt -o "${RUNNER_TEMP}/sample.srt"
+          test -s "${RUNNER_TEMP}/sample.srt"
+          grep -q -- '-->' "${RUNNER_TEMP}/sample.srt"
